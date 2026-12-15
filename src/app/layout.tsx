@@ -23,7 +23,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-[100dvh] bg-[#12080A] text-[#FDF4E3] antialiased selection:bg-[#FF9F1C]/30 selection:text-[#FFE2A8]">
+      <body className="min-h-[100svh] bg-[#12080A] text-[#FDF4E3] antialiased selection:bg-[#FF9F1C]/30 selection:text-[#FFE2A8]">
         {children}
       </body>
     </html>

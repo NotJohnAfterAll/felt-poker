@@ -87,23 +87,15 @@ body {
 
 @keyframes snowDrift {
   0% {
-    transform: translate3d(0, -10vh, 0);
-    opacity: 0;
-  }
-  15% {
-    opacity: 0.42;
-  }
-  85% {
-    opacity: 0.32;
+    transform: translate3d(0, -16px, 0);
   }
   100% {
-    transform: translate3d(16px, 105vh, 0);
-    opacity: 0;
+    transform: translate3d(16px, 108vh, 0);
   }
 }
 
 .snowflake-particle {
-  will-change: transform, opacity;
+  will-change: transform;
   animation-name: snowDrift;
   animation-timing-function: linear;
   animation-iteration-count: infinite;

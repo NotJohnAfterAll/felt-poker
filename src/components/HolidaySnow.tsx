@@ -13,7 +13,7 @@ const FLAKES = [
 export function HolidaySnow() {
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-10 overflow-hidden"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       aria-hidden="true"
     >
       {FLAKES.map((f, idx) => (
@@ -21,14 +21,13 @@ export function HolidaySnow() {
           key={idx}
           style={{
             left: f.left,
-            fontSize: `${f.size}px`,
+            width: `${Math.max(4, Math.round(f.size * 0.55))}px`,
+            height: `${Math.max(4, Math.round(f.size * 0.55))}px`,
             animationDuration: f.duration,
             animationDelay: f.delay,
           }}
-          className="snowflake-particle absolute -top-6 select-none text-[#FDF4E3]/40"
-        >
-          ❄
-        </span>
+          className="snowflake-particle absolute -top-4 rounded-full bg-[#FDF4E3]/40"
+        />
       ))}
     </div>
   );

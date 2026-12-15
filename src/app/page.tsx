@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Plus, Sparkles, Users } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { getSocket } from '@/lib/socket';
 import {
   getLastRoomCode,
@@ -32,6 +31,10 @@ export default function HomePage() {
     setDisplayName(getSavedDisplayName());
     setRecentRoom(getLastRoomCode());
   }, []);
+
+  const warmSocket = () => {
+    getSocket();
+  };
 
   const effectiveStartingStack =
     stackPreset === 'custom' ? Math.floor(Number(customStack)) : stackPreset;
@@ -125,7 +128,7 @@ export default function HomePage() {
   };
 
   return (
-    <main className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-4 py-8">
+    <main className="relative flex min-h-[100svh] flex-col items-center justify-center overflow-hidden px-4 py-8">
       {/* Warm Holiday Vegas Lounge Lamp & Pine Glows (pure CSS radial-gradient, no expensive blur filter) */}
       <HolidaySnow />
       <div
@@ -149,7 +152,10 @@ export default function HomePage() {
           <div className="marquee-box mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl">
             <PokerChipIcon variant="crimson" size={30} />
           </div>
-          <h1 className="font-casino-display text-4xl font-black tracking-wide text-[#FDF4E3] drop-shadow-[0_2px_12px_rgba(255,159,28,0.35)]">
+          <h1
+            className="font-casino-display text-4xl font-black tracking-wide text-[#FDF4E3]"
+            style={{ textShadow: '0 2px 12px rgba(255, 159, 28, 0.35)' }}
+          >
             STARDUST
           </h1>
           <p className="mt-1 text-xs font-bold uppercase tracking-[0.22em] text-[#FF9F1C]">
@@ -159,9 +165,7 @@ export default function HomePage() {
 
         {/* Rejoin Banner */}
         {recentRoom && (
-          <motion.button
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
+          <button
             type="button"
             onClick={() => router.push(`/room/${recentRoom}`)}
             className="mb-4 flex w-full items-center justify-between rounded-2xl border border-[#2EC4B6]/45 bg-gradient-to-r from-[#102E2B] to-[#0B1F1D] px-4 py-3 text-left shadow-lg transition active:scale-[0.99]"
@@ -178,11 +182,14 @@ export default function HomePage() {
               </p>
             </div>
             <ArrowRight className="h-4 w-4 shrink-0 text-[#2EC4B6]" />
-          </motion.button>
+          </button>
         )}
 
         {/* Main Velvet & Walnut Card */}
-        <div className="rounded-3xl border border-[#E0AD52]/30 bg-gradient-to-b from-[#210D12] to-[#15080B] p-5 shadow-2xl sm:p-6">
+        <div
+          onPointerDown={warmSocket}
+          className="rounded-3xl border border-[#E0AD52]/30 bg-gradient-to-b from-[#210D12] to-[#15080B] p-5 shadow-2xl sm:p-6"
+        >
           {/* Action Switcher */}
           <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#E0AD52]/20 bg-[#100608] p-1">
             <button
