@@ -13,7 +13,7 @@ export function getSocket(): Socket<ServerToClientEvents, ClientToServerEvents> 
       reconnectionAttempts: Infinity,
       reconnectionDelay: 300,
       reconnectionDelayMax: 2000,
-      transports: ['polling', 'websocket'],
+      transports: ['websocket', 'polling'],
       upgrade: true,
     });
   }

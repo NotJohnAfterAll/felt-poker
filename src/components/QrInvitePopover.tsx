@@ -89,7 +89,7 @@ export function QrInvitePopover({ roomCode }: QrInvitePopoverProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.96 }}
             transition={{ duration: 0.16 }}
-            className="fixed left-4 right-4 top-14 z-50 mx-auto max-w-xs rounded-3xl border border-[#E0AD52]/35 bg-gradient-to-b from-[#230E13]/98 to-[#15080B]/98 p-4 shadow-2xl backdrop-blur-xl sm:absolute sm:left-auto sm:right-0 sm:top-11 sm:w-64"
+            className="fixed left-4 right-4 top-14 z-50 mx-auto max-w-xs rounded-3xl border border-[#E0AD52]/35 bg-gradient-to-b from-[#230E13] to-[#15080B] p-4 shadow-2xl sm:absolute sm:left-auto sm:right-0 sm:top-11 sm:w-64"
           >
             <div className="mb-3 flex items-center justify-between border-b border-[#E0AD52]/20 pb-2.5">
               <div>

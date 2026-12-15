@@ -89,6 +89,7 @@ export interface RoomState {
   sbPlayerId: string | null;
   bbPlayerId: string | null;
   blindsPosted: boolean;
+  autoBlindsPending: boolean;
   canUndo: boolean;
   selfUndoEligiblePlayerId: string | null;
   selfUndoExpiresAt: number | null;
@@ -143,6 +144,7 @@ export interface ClientToServerEvents {
   'game:action': (payload: PlayerActionPayload, cb?: (res: ActionResponse) => void) => void;
   'game:collect': (payload: { roomCode: string; playerToken: string }, cb?: (res: ActionResponse) => void) => void;
   'game:post-blinds': (payload: { roomCode: string; playerToken: string }, cb?: (res: ActionResponse) => void) => void;
+  'game:reset-blinds': (payload: { roomCode: string; playerToken: string }, cb?: (res: ActionResponse) => void) => void;
   'game:settings': (
     payload: {
       roomCode: string;

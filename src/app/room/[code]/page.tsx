@@ -263,6 +263,10 @@ export default function RoomPage() {
 
     if (socket.connected) {
       handleConnect();
+    } else if (!getRoomToken(roomCode)) {
+      // No saved seat token: show Take a Seat immediately instead of waiting on socket handshake
+      setLoading(false);
+      setNeedsJoinForm(true);
     }
 
     return () => {
@@ -353,6 +357,13 @@ export default function RoomPage() {
   const handlePostBlinds = () => {
     if (!playerToken) return;
     getSocket().emit('game:post-blinds', { roomCode, playerToken }, (res) => {
+      if (!res.ok && res.error) showToast(res.error);
+    });
+  };
+
+  const handleResetBlinds = () => {
+    if (!playerToken) return;
+    getSocket().emit('game:reset-blinds', { roomCode, playerToken }, (res) => {
       if (!res.ok && res.error) showToast(res.error);
     });
   };
@@ -468,7 +479,13 @@ export default function RoomPage() {
   if (needsJoinForm || !room || !playerToken) {
     return (
       <main className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#12080A] px-4">
-        <div className="pointer-events-none absolute -top-36 left-1/2 h-[360px] w-[420px] -translate-x-1/2 rounded-full bg-[#7A162C]/35 blur-[110px]" />
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-[360px]"
+          style={{
+            background:
+              'radial-gradient(ellipse 65% 60% at 50% 0%, rgba(122, 22, 44, 0.35) 0%, transparent 100%)',
+          }}
+        />
         <div className="relative z-10 w-full max-w-sm rounded-3xl border border-[#E0AD52]/30 bg-gradient-to-b from-[#230E13] to-[#15080B] p-6 shadow-2xl">
           <div className="mb-4 text-center">
             <span className="inline-block rounded-full border border-[#E0AD52]/40 bg-[#100608] px-3 py-1 font-casino-display text-xs font-black tracking-widest text-[#FF9F1C]">
@@ -524,7 +541,7 @@ export default function RoomPage() {
     <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-[#12080A]">
       <HolidaySnow />
       {/* Top 70s Lounge Header */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-[#E0AD52]/20 bg-[#160A0D]/95 px-3 py-2.5 backdrop-blur-xl sm:px-5">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-[#E0AD52]/20 bg-[#160A0D] px-3 py-2.5 sm:px-5">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#E0AD52]/35 bg-[#241015] px-3">
             <span
@@ -609,7 +626,7 @@ export default function RoomPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             onClick={handleForceReconnect}
-            className="fixed left-1/2 top-14 z-50 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FF9F1C]/60 bg-[#2A1109]/95 px-4 py-1.5 text-xs font-extrabold text-[#FFE2A8] shadow-xl backdrop-blur active:scale-95"
+            className="fixed left-1/2 top-14 z-50 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FF9F1C]/60 bg-[#2A1109] px-4 py-1.5 text-xs font-extrabold text-[#FFE2A8] shadow-xl active:scale-95"
           >
             <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#FF9F1C]" />
             <span>Connection lost · Tap to Sync</span>
@@ -624,7 +641,7 @@ export default function RoomPage() {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="pointer-events-none fixed left-1/2 top-14 z-50 -translate-x-1/2 rounded-full border border-[#FF3D6E]/55 bg-[#2B0E15]/95 px-4 py-1.5 text-xs font-bold text-[#FFD6E0] shadow-xl backdrop-blur"
+            className="pointer-events-none fixed left-1/2 top-14 z-50 -translate-x-1/2 rounded-full border border-[#FF3D6E]/55 bg-[#2B0E15] px-4 py-1.5 text-xs font-bold text-[#FFD6E0] shadow-xl"
           >
             {errorBanner}
           </motion.div>
@@ -638,6 +655,7 @@ export default function RoomPage() {
         onSelectSeat={(player) => setSelectedSeat(player)}
         onCollectBets={handleCollectBets}
         onPostBlinds={handlePostBlinds}
+        onResetBlinds={handleResetBlinds}
         onAwardWinner={handleAwardWinner}
         onCancelPayout={handleCancelPayout}
       />
@@ -679,6 +697,7 @@ export default function RoomPage() {
         isHost={Boolean(myPlayer?.isHost)}
         onClose={() => setSettingsOpen(false)}
         onSaveSettings={handleSaveSettings}
+        onResetBlinds={handleResetBlinds}
       />
     </div>
   );

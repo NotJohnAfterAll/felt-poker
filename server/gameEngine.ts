@@ -48,6 +48,7 @@ function pushSnapshot(room: InternalRoom): void {
     sbPlayerId: room.sbPlayerId,
     bbPlayerId: room.bbPlayerId,
     blindsPosted: room.blindsPosted,
+    autoBlindsPending: room.autoBlindsPending,
     payoutState: room.payoutState ? structuredClone(room.payoutState) : null,
     lastAction: room.lastAction ? { ...room.lastAction } : null,
     handTransition: room.handTransition ? { ...room.handTransition } : null,
@@ -104,6 +105,30 @@ function syncRolesIfPreHand(room: InternalRoom): void {
   }
 }
 
+function hasNoVoluntaryActionYet(room: InternalRoom): boolean {
+  return (
+    room.streetNumber === 1 &&
+    room.committedPot === 0 &&
+    room.deadPot === 0 &&
+    !room.payoutState?.isActive &&
+    !room.players.some((p) => p.hasActedThisStreet)
+  );
+}
+
+function refundStreetBets(room: InternalRoom): void {
+  for (const p of room.players) {
+    if (p.streetBet > 0) {
+      p.stack += p.streetBet;
+      p.streetBet = 0;
+      p.totalHandContribution = 0;
+      if (p.status === 'all-in' && p.stack > 0) {
+        p.status = 'active';
+      }
+    }
+  }
+  room.currentHighestBet = 0;
+}
+
 function deductBlindsIntoStreet(room: InternalRoom): boolean {
   const roles = computeTableRoles(room.players, room.dealerPlayerId);
   room.dealerPlayerId = roles.dealerPlayerId;
@@ -140,6 +165,7 @@ function deductBlindsIntoStreet(room: InternalRoom): boolean {
 
   room.currentHighestBet = Math.max(sbPlayer.streetBet, bbPlayer.streetBet);
   room.blindsPosted = true;
+  room.autoBlindsPending = false;
   return true;
 }
 
@@ -206,6 +232,7 @@ export function createRoom(
     sbPlayerId: null,
     bbPlayerId: null,
     blindsPosted: false,
+    autoBlindsPending: false,
     payoutState: null,
     lastAction: null,
     handTransition: null,
@@ -500,6 +527,56 @@ export function postBlindsForHand(
   return { res: { ok: true }, state: toPublicRoomState(room, now) };
 }
 
+/**
+ * Host admin action when SB/BB were dealt and no voluntary bets/actions have been made yet:
+ * returns posted blinds to stacks and reactivates any rebought players with chips.
+ */
+export function resetBlindsForHand(
+  roomCode: string,
+  playerToken: string
+): { res: ActionResponse; state?: RoomState } {
+  const room = getRoom(roomCode);
+  if (!room) return { res: { ok: false, error: 'Room not found.' } };
+
+  const host = room.players.find((p) => p.playerToken === playerToken);
+  if (!host || !host.isHost) {
+    return { res: { ok: false, error: 'Only the host can return blinds.' } };
+  }
+  if (!room.blindsPosted) {
+    return { res: { ok: false, error: 'No blinds are currently posted.' } };
+  }
+  if (!hasNoVoluntaryActionYet(room)) {
+    return {
+      res: {
+        ok: false,
+        error: 'Cannot return blinds after betting or actions have started.',
+      },
+    };
+  }
+
+  const now = Date.now();
+  pushSnapshot(room);
+  refundStreetBets(room);
+  room.blindsPosted = false;
+  room.autoBlindsPending = false;
+
+  for (const p of room.players) {
+    p.hasActedThisStreet = false;
+    p.status = p.stack > 0 ? 'active' : 'folded';
+  }
+
+  syncRolesIfPreHand(room);
+  room.lastAction = {
+    id: randomUUID(),
+    type: 'rebuy',
+    playerId: host.id,
+    playerName: host.name,
+    timestamp: now,
+  };
+  touchRoom(room, host.id, now);
+  return { res: { ok: true }, state: toPublicRoomState(room, now) };
+}
+
 export function updateTableSettings(
   roomCode: string,
   playerToken: string,
@@ -520,6 +597,13 @@ export function updateTableSettings(
   const now = Date.now();
   const totalPot = getTotalPot(room);
   const preHand = totalPot === 0 && !room.blindsPosted && !room.payoutState?.isActive;
+  const noVoluntaryYet = hasNoVoluntaryActionYet(room);
+  const rolesOrOrderChanged = Boolean(settings.orderedPlayerIds || settings.dealerPlayerId);
+
+  if (noVoluntaryYet && room.blindsPosted && rolesOrOrderChanged) {
+    pushSnapshot(room);
+    refundStreetBets(room);
+  }
 
   if (settings.orderedPlayerIds && settings.orderedPlayerIds.length > 0) {
     const orderMap = new Map<string, number>();
@@ -555,7 +639,9 @@ export function updateTableSettings(
     }
   }
 
-  if (preHand) {
+  if (noVoluntaryYet && room.blindsPosted && rolesOrOrderChanged) {
+    deductBlindsIntoStreet(room);
+  } else if (preHand) {
     const roles = computeTableRoles(room.players, room.dealerPlayerId);
     room.dealerPlayerId = roles.dealerPlayerId;
     room.sbPlayerId = roles.sbPlayerId;
@@ -624,6 +710,7 @@ export function performPlayerAction(
   }
 
   pushSnapshot(room);
+  room.autoBlindsPending = false;
 
   if (streetSettled) {
     sweepStreetToPot(room);
@@ -949,6 +1036,7 @@ export function awardPotToWinner(
     const sbPlayer = room.players.find((p) => p.id === room.sbPlayerId);
     const bbPlayer = room.players.find((p) => p.id === room.bbPlayerId);
     const canPostBlinds = Boolean(sbPlayer && bbPlayer && room.lowBlind > 0);
+    room.autoBlindsPending = canPostBlinds;
 
     room.handTransition = {
       id: randomUUID(),
@@ -1046,6 +1134,7 @@ export function undoLastAction(
   room.sbPlayerId = snapshot.sbPlayerId;
   room.bbPlayerId = snapshot.bbPlayerId;
   room.blindsPosted = snapshot.blindsPosted;
+  room.autoBlindsPending = snapshot.autoBlindsPending;
   room.payoutState = snapshot.payoutState ? structuredClone(snapshot.payoutState) : null;
   room.handTransition = snapshot.handTransition ? { ...snapshot.handTransition } : null;
 
@@ -1091,6 +1180,10 @@ export function rebuyPlayer(
 
   if (!actor.isHost && actor.id !== target.id) {
     return { res: { ok: false, error: 'Only the host can top up another player.' } };
+  }
+
+  if (target.stack >= 10) {
+    return { res: { ok: false, error: 'Rebuy is only allowed when stack is under 10 chips.' } };
   }
 
   const chips = Math.floor(Number(amount));

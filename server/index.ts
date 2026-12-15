@@ -17,6 +17,7 @@ import {
   postBlindsForHand,
   rebuyPlayer,
   reconnectRoom,
+  resetBlindsForHand,
   startPayout,
   undoLastAction,
   updateTableSettings,
@@ -145,7 +146,18 @@ async function main() {
 
     socket.on('game:post-blinds', (payload, cb) => {
       const code = payload.roomCode.trim().toUpperCase();
+      clearBlindTimer(code);
       const { res, state } = postBlindsForHand(code, payload.playerToken);
+      if (res.ok && state) {
+        io.to(code).emit('room:state', state);
+      }
+      cb?.(res);
+    });
+
+    socket.on('game:reset-blinds', (payload, cb) => {
+      const code = payload.roomCode.trim().toUpperCase();
+      clearBlindTimer(code);
+      const { res, state } = resetBlindsForHand(code, payload.playerToken);
       if (res.ok && state) {
         io.to(code).emit('room:state', state);
       }
@@ -188,7 +200,7 @@ async function main() {
       const { res, state } = awardPotToWinner(code, payload.playerToken, payload.winnerId);
       if (res.ok && state) {
         io.to(code).emit('room:state', state);
-        if (state.payoutState === null && !state.blindsPosted && state.lowBlind > 0) {
+        if (state.autoBlindsPending && !state.blindsPosted && state.lowBlind > 0) {
           scheduleAutoBlinds(code, state.handNumber);
         }
       }

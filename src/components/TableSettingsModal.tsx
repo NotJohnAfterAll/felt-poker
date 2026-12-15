@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, Check, Crown, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Crown, RotateCcw, X } from 'lucide-react';
 import type { RoomState } from '@shared/types';
 
 interface TableSettingsModalProps {
@@ -15,6 +15,7 @@ interface TableSettingsModalProps {
     dealerPlayerId?: string;
     lowBlind?: number;
   }) => void;
+  onResetBlinds: () => void;
 }
 
 const BLIND_PRESETS = [5, 10, 25, 50, 100];
@@ -25,6 +26,7 @@ export function TableSettingsModal({
   isHost,
   onClose,
   onSaveSettings,
+  onResetBlinds,
 }: TableSettingsModalProps) {
   const [orderedIds, setOrderedIds] = useState<string[]>([]);
   const [dealerId, setDealerId] = useState<string | null>(null);
@@ -65,6 +67,13 @@ export function TableSettingsModal({
 
   const parsedLowBlind = Math.max(0, Math.floor(Number(lowBlindInput) || 0));
   const preHand = room.totalPot === 0 && !room.blindsPosted && !room.payoutState?.isActive;
+  const canReturnBlinds =
+    isHost &&
+    room.blindsPosted &&
+    !room.payoutState?.isActive &&
+    room.streetNumber === 1 &&
+    room.committedPot === 0 &&
+    !room.players.some((p) => p.hasActedThisStreet);
 
   const movePlayer = (idx: number, dir: -1 | 1) => {
     const targetIdx = idx + dir;
@@ -91,7 +100,7 @@ export function TableSettingsModal({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center sm:p-4"
       >
         <motion.div
           initial={{ y: 28, opacity: 0 }}
@@ -184,9 +193,37 @@ export function TableSettingsModal({
 
                   <p className="mt-2.5 text-[11px] leading-snug text-[#FFE2A8]/60">
                     {preHand
-                      ? 'Applies immediately before Hand #1 blinds post.'
-                      : 'Changes take effect automatically from the next payout.'}
+                      ? 'Applies immediately before blinds post.'
+                      : canReturnBlinds
+                        ? 'Seat/Dealer edits move active SB/BB immediately. Blind changes apply next payout.'
+                        : 'Changes take effect automatically from the next payout.'}
                   </p>
+
+                  {canReturnBlinds && (
+                    <div className="mt-3 rounded-xl border border-[#2EC4B6]/35 bg-[#0D2421] p-2.5">
+                      <div className="flex items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-extrabold text-[#B8F7F0]">
+                            Pre-Action Blinds Posted
+                          </p>
+                          <p className="text-[10.5px] leading-snug text-[#FFE2A8]/70">
+                            Return SB/BB to stacks and add rebought players to this hand.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onResetBlinds();
+                            onClose();
+                          }}
+                          className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#2EC4B6]/55 border-b-4 border-b-[#0D4A44] bg-gradient-to-b from-[#198278] to-[#115E56] px-3 text-xs font-black text-[#E8FFFC] transition active:translate-y-[2px] active:border-b-2"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>Return Blinds</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="mt-2 flex items-center justify-between text-xs text-[#FFE2A8]/75">

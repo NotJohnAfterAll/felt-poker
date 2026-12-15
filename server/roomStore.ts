@@ -26,6 +26,7 @@ export interface RoomSnapshot {
   sbPlayerId: string | null;
   bbPlayerId: string | null;
   blindsPosted: boolean;
+  autoBlindsPending: boolean;
   payoutState: PayoutState | null;
   lastAction: LastActionInfo | null;
   handTransition: HandTransitionInfo | null;
@@ -46,6 +47,7 @@ export interface InternalRoom {
   sbPlayerId: string | null;
   bbPlayerId: string | null;
   blindsPosted: boolean;
+  autoBlindsPending: boolean;
   payoutState: PayoutState | null;
   lastAction: LastActionInfo | null;
   handTransition: HandTransitionInfo | null;
@@ -207,6 +209,7 @@ export function toPublicRoomState(room: InternalRoom, now = Date.now()): RoomSta
     sbPlayerId: room.sbPlayerId,
     bbPlayerId: room.bbPlayerId,
     blindsPosted: room.blindsPosted,
+    autoBlindsPending: room.autoBlindsPending,
     canUndo: room.stateHistory.length > 0,
     selfUndoEligiblePlayerId: selfUndoValid ? room.selfUndoEligiblePlayerId : null,
     selfUndoExpiresAt: selfUndoValid ? room.selfUndoExpiresAt : null,

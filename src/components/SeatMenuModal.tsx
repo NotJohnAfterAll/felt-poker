@@ -29,7 +29,7 @@ export function SeatMenuModal({
   if (!player) return null;
 
   const isMe = player.id === myPlayerId;
-  const canManageRebuy = isMeHost || isMe;
+  const canManageRebuy = (isMeHost || isMe) && player.stack < 10;
   const isUnactedBlind =
     room.streetNumber === 1 &&
     !player.hasActedThisStreet &&
@@ -56,7 +56,7 @@ export function SeatMenuModal({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center sm:p-4"
       >
         <motion.div
           initial={{ y: 24, opacity: 0, scale: 0.98 }}
@@ -178,6 +178,12 @@ export function SeatMenuModal({
                 </span>
               </button>
             </div>
+          )}
+
+          {!canManageRebuy && !(isMeHost && !isMe) && (
+            <p className="mt-4 rounded-xl border border-[#E0AD52]/20 bg-[#100608] px-3 py-2.5 text-center text-xs text-[#FFE2A8]/65">
+              Rebuy unlocks only when stack drops below 10 chips.
+            </p>
           )}
         </motion.div>
       </motion.div>

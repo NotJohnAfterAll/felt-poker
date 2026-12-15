@@ -31,8 +31,6 @@ export default function HomePage() {
   useEffect(() => {
     setDisplayName(getSavedDisplayName());
     setRecentRoom(getLastRoomCode());
-    // Warm up Socket.io connection on landing page load
-    getSocket();
   }, []);
 
   const effectiveStartingStack =
@@ -128,10 +126,22 @@ export default function HomePage() {
 
   return (
     <main className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-4 py-8">
-      {/* Warm Holiday Vegas Lounge Lamp & Pine Glows */}
+      {/* Warm Holiday Vegas Lounge Lamp & Pine Glows (pure CSS radial-gradient, no expensive blur filter) */}
       <HolidaySnow />
-      <div className="pointer-events-none absolute -top-36 left-1/2 h-[420px] w-[520px] -translate-x-1/2 rounded-full bg-[#14593E]/30 blur-[120px]" />
-      <div className="pointer-events-none absolute bottom-0 left-1/2 h-[260px] w-[420px] -translate-x-1/2 rounded-full bg-[#C92A42]/20 blur-[110px]" />
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
+        style={{
+          background:
+            'radial-gradient(ellipse 70% 60% at 50% 0%, rgba(20, 89, 62, 0.35) 0%, transparent 100%)',
+        }}
+      />
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[280px]"
+        style={{
+          background:
+            'radial-gradient(ellipse 65% 60% at 50% 100%, rgba(201, 42, 66, 0.22) 0%, transparent 100%)',
+        }}
+      />
 
       <div className="relative z-10 w-full max-w-md">
         {/* Brand Header */}
@@ -172,7 +182,7 @@ export default function HomePage() {
         )}
 
         {/* Main Velvet & Walnut Card */}
-        <div className="rounded-3xl border border-[#E0AD52]/30 bg-gradient-to-b from-[#210D12]/95 to-[#15080B]/95 p-5 shadow-2xl backdrop-blur-xl sm:p-6">
+        <div className="rounded-3xl border border-[#E0AD52]/30 bg-gradient-to-b from-[#210D12] to-[#15080B] p-5 shadow-2xl sm:p-6">
           {/* Action Switcher */}
           <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#E0AD52]/20 bg-[#100608] p-1">
             <button

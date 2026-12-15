@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Award, CheckCircle2, Clock, Coins, Flame, Play, Sparkles, X, Zap } from 'lucide-react';
+import { Award, CheckCircle2, Clock, Coins, Flame, Play, RotateCcw, Sparkles, X, Zap } from 'lucide-react';
 import type { HandTransitionInfo, Player, RoomState } from '@shared/types';
 import { SeatPod } from './SeatPod';
 import { RollingNumber } from './RollingNumber';
@@ -36,6 +36,7 @@ interface PokerTableProps {
   onSelectSeat: (player: Player) => void;
   onCollectBets: () => void;
   onPostBlinds: () => void;
+  onResetBlinds: () => void;
   onAwardWinner: (winnerId: string) => void;
   onCancelPayout: () => void;
 }
@@ -82,6 +83,7 @@ export function PokerTable({
   onSelectSeat,
   onCollectBets,
   onPostBlinds,
+  onResetBlinds,
   onAwardWinner,
   onCancelPayout,
 }: PokerTableProps) {
@@ -420,18 +422,27 @@ export function PokerTable({
 
   const canPostInitialBlinds =
     isHost &&
-    room.handNumber === 1 &&
     !room.blindsPosted &&
+    !room.autoBlindsPending &&
     room.totalPot === 0 &&
     room.lowBlind > 0 &&
     room.players.filter((p) => p.stack > 0).length >= 2;
 
   const waitingForDelayedBlinds =
-    room.handNumber > 1 &&
+    room.autoBlindsPending &&
     !room.blindsPosted &&
     room.totalPot === 0 &&
     room.lowBlind > 0 &&
     room.players.filter((p) => p.stack > 0).length >= 2;
+
+  const hasRebuyWaitingPreAction =
+    isHost &&
+    room.blindsPosted &&
+    !room.payoutState?.isActive &&
+    room.streetNumber === 1 &&
+    room.committedPot === 0 &&
+    !room.players.some((p) => p.hasActedThisStreet) &&
+    room.players.some((p) => p.status === 'folded' && p.stack > 0);
 
   const formatEligibleNames = (ids: string[]) => {
     return ids.map((id) => playerNameMap.get(id) ?? '?').join(', ');
@@ -664,11 +675,23 @@ export function PokerTable({
                   )}
                 </div>
               ) : (
-                <div className="mt-0.5 flex items-center gap-1.5 rounded-full border border-[#E0AD52]/30 bg-[#1B090E]/85 px-3 py-1 text-[10.5px] font-medium text-[#FFE2A8]">
-                  <Clock className="h-3.5 w-3.5 shrink-0 text-[#FF9F1C]" />
-                  <span className="max-w-[165px] truncate sm:max-w-[260px]">
-                    Waiting on: {waitingNames.join(', ')}
-                  </span>
+                <div className="mt-0.5 flex flex-col items-center gap-1">
+                  <div className="flex items-center gap-1.5 rounded-full border border-[#E0AD52]/30 bg-[#1B090E]/85 px-3 py-1 text-[10.5px] font-medium text-[#FFE2A8]">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-[#FF9F1C]" />
+                    <span className="max-w-[165px] truncate sm:max-w-[260px]">
+                      Waiting on: {waitingNames.join(', ')}
+                    </span>
+                  </div>
+                  {hasRebuyWaitingPreAction && (
+                    <button
+                      type="button"
+                      onClick={onResetBlinds}
+                      className="flex h-7 items-center gap-1 rounded-full border border-[#2EC4B6]/55 bg-[#0E2C29] px-3 text-[10px] font-bold text-[#B8F7F0] shadow-md transition active:scale-95"
+                    >
+                      <RotateCcw className="h-3 w-3 text-[#2EC4B6]" />
+                      <span>Return Blinds &amp; Add Rebuy</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -735,7 +758,7 @@ export function PokerTable({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={dismissSplashEarly}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D0407]/85 p-5 backdrop-blur-md"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D0407]/90 p-5"
             >
               <motion.div
                 initial={{ scale: 0.9, y: 14, opacity: 0 }}
@@ -814,7 +837,7 @@ export function PokerTable({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.96 }}
               transition={{ duration: 0.2 }}
-              className="pointer-events-none absolute left-1/2 top-1 z-40 flex max-w-[92%] -translate-x-1/2 items-center gap-2 rounded-full border border-[#2EC4B6]/65 bg-[#0E2C29]/95 px-3.5 py-1.5 text-center text-[#B8F7F0] shadow-2xl backdrop-blur-md"
+              className="pointer-events-none absolute left-1/2 top-1 z-40 flex max-w-[92%] -translate-x-1/2 items-center gap-2 rounded-full border border-[#2EC4B6]/65 bg-[#0E2C29] px-3.5 py-1.5 text-center text-[#B8F7F0] shadow-2xl"
             >
               <Coins className="h-3.5 w-3.5 shrink-0 text-[#2EC4B6]" />
               <span className="truncate text-[11px] font-extrabold leading-none">
@@ -846,7 +869,7 @@ export function PokerTable({
                 transition={{ type: 'spring', stiffness: 460, damping: 24 }}
               >
                 {betCallout.tier === 'medium' ? (
-                  <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FF9F1C]/65 bg-[#2A1109]/95 px-3.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.8)] backdrop-blur-md">
+                  <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FF9F1C]/65 bg-[#2A1109] px-3.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.8)]">
                     <span className="text-[10.5px] font-black uppercase tracking-wider text-[#FF9F1C]">
                       {betCallout.headline}
                     </span>
@@ -857,10 +880,10 @@ export function PokerTable({
                 ) : (
                   <div
                     className={[
-                      'flex flex-col items-center whitespace-nowrap rounded-2xl border-2 px-4 py-2 text-center shadow-[0_14px_40px_rgba(0,0,0,0.9)] backdrop-blur-md',
+                      'flex flex-col items-center whitespace-nowrap rounded-2xl border-2 px-4 py-2 text-center shadow-[0_14px_40px_rgba(0,0,0,0.9)]',
                       betCallout.tier === 'allin'
-                        ? 'border-[#FF3D6E] bg-gradient-to-b from-[#4B0E1B]/95 to-[#22050B]/95 shadow-[0_0_32px_rgba(255,61,110,0.65)]'
-                        : 'border-[#FF9F1C] bg-gradient-to-b from-[#3B1B09]/95 to-[#1C0B05]/95 shadow-[0_0_28px_rgba(255,159,28,0.55)]',
+                        ? 'border-[#FF3D6E] bg-gradient-to-b from-[#4B0E1B] to-[#22050B] shadow-[0_0_32px_rgba(255,61,110,0.65)]'
+                        : 'border-[#FF9F1C] bg-gradient-to-b from-[#3B1B09] to-[#1C0B05] shadow-[0_0_28px_rgba(255,159,28,0.55)]',
                     ].join(' ')}
                   >
                     <div className="flex items-center gap-1.5">

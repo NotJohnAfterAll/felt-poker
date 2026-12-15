@@ -107,10 +107,11 @@ export function ActionDock({
     !myPlayer.hasActedThisStreet &&
     (myPlayer.id === room.sbPlayerId || myPlayer.id === room.bbPlayerId);
   const canRebuySelf =
-    room.totalPot === 0 ||
-    myPlayer.totalHandContribution === 0 ||
-    isFolded ||
-    isUnactedBlind;
+    stack < 10 &&
+    (room.totalPot === 0 ||
+      myPlayer.totalHandContribution === 0 ||
+      isFolded ||
+      isUnactedBlind);
 
   const clampRaise = (val: number) => {
     if (maxRaise <= 0) return 0;
@@ -150,7 +151,7 @@ export function ActionDock({
   };
 
   return (
-    <div className="sticky bottom-0 z-40 w-full border-t border-[#E0AD52]/25 bg-gradient-to-b from-[#1A0B0F]/95 to-[#100608]/98 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl">
+    <div className="sticky bottom-0 z-40 w-full border-t border-[#E0AD52]/25 bg-gradient-to-b from-[#1A0B0F] to-[#100608] pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-3">
         {/* Compact Utility Row: Undo + Host Award Pot */}
         {(showHostUndo || showSelfUndo || (isHost && room.totalPot > 0 && !isPayoutMode)) && (

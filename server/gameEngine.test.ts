@@ -11,6 +11,7 @@ import {
   postBlindsForHand,
   rebuyPlayer,
   reconnectRoom,
+  resetBlindsForHand,
   startPayout,
   undoLastAction,
   updateTableSettings,
@@ -132,7 +133,7 @@ test('free raise by any amount, side pots, blind rotation, and pending low blind
 });
 
 test('side pots split cleanly and award in Side Pot -> Main Pot sequence', () => {
-  const created = createRoom('Alice', 100, 's1');
+  const created = createRoom('Alice', 500, 's1');
   const code = created.roomCode!;
   const aliceToken = created.playerToken!;
   const aliceId = created.playerId!;
@@ -145,11 +146,14 @@ test('side pots split cleanly and award in Side Pot -> Main Pot sequence', () =>
   const carolToken = carol.playerToken!;
   const carolId = carol.playerId!;
 
-  // Give Bob and Carol bigger stacks before hand starts
-  rebuyPlayer(code, aliceToken, bobId, 400); // Bob: 500
-  rebuyPlayer(code, aliceToken, carolId, 400); // Carol: 500
+  // Hand 1: Alice loses 400 to Carol so Alice enters Hand 2 with 100, Bob 500, Carol 900
+  performPlayerAction({ roomCode: code, playerToken: aliceToken, type: 'bet', targetStreetBet: 400 });
+  performPlayerAction({ roomCode: code, playerToken: carolToken, type: 'call' });
+  performPlayerAction({ roomCode: code, playerToken: bobToken, type: 'fold' });
+  startPayout(code, aliceToken);
+  awardPotToWinner(code, aliceToken, carolId);
 
-  // Alice all-in 100, Bob bets 300, Carol calls 300
+  // Hand 2: Alice all-in 100, Bob bets 300, Carol calls 300
   performPlayerAction({ roomCode: code, playerToken: aliceToken, type: 'all-in' });
   performPlayerAction({ roomCode: code, playerToken: bobToken, type: 'bet', targetStreetBet: 300 });
   const afterCall = performPlayerAction({ roomCode: code, playerToken: carolToken, type: 'call' });
@@ -186,7 +190,7 @@ test('side pots split cleanly and award in Side Pot -> Main Pot sequence', () =>
   // Award Main Pot to Alice (300) -> all pots awarded, round closes with full awards list!
   res = awardPotToWinner(code, aliceToken, aliceId);
   assert.equal(res.res.ok, true);
-  assert.equal(res.state?.handNumber, 2);
+  assert.equal(res.state?.handNumber, 3);
   assert.equal(res.state?.handTransition?.awards.length, 2);
   assert.deepEqual(
     res.state?.handTransition?.awards.map((a) => ({
@@ -237,4 +241,128 @@ test('leaveRoom works cleanly even after auto-blinds post or mid-hand fold', () 
   assert.equal(leftMidHand.res.ok, true);
   assert.equal(leftMidHand.state?.players.length, 1);
   assert.equal(leftMidHand.state?.totalPot, totalBeforeBobLeave);
+});
+
+test('changing dealer after blinds posted refunds old blinds and reposts to new SB/BB', () => {
+  const created = createRoom('Alice', 1000, 'sock-d1');
+  const code = created.roomCode!;
+  const aliceToken = created.playerToken!;
+  const aliceId = created.playerId!;
+
+  const bob = joinRoom(code, 'Bob', 'sock-d2');
+  const bobId = bob.playerId!;
+
+  const carol = joinRoom(code, 'Carol', 'sock-d3');
+  const carolId = carol.playerId!;
+
+  // Post blinds: Alice=D, Bob=SB(10), Carol=BB(20)
+  let res = postBlindsForHand(code, aliceToken);
+  assert.equal(res.res.ok, true);
+  assert.equal(res.state?.sbPlayerId, bobId);
+  assert.equal(res.state?.bbPlayerId, carolId);
+  assert.equal(res.state?.players.find((p) => p.id === bobId)?.streetBet, 10);
+  assert.equal(res.state?.players.find((p) => p.id === carolId)?.streetBet, 20);
+
+  // Change Dealer to Bob before any voluntary bet -> Carol=SB(10), Alice=BB(20), Bob refunded to 1000
+  res = updateTableSettings(code, aliceToken, { dealerPlayerId: bobId });
+  assert.equal(res.res.ok, true);
+  assert.equal(res.state?.dealerPlayerId, bobId);
+  assert.equal(res.state?.sbPlayerId, carolId);
+  assert.equal(res.state?.bbPlayerId, aliceId);
+  assert.equal(res.state?.totalPot, 30);
+
+  const aliceAfter = res.state?.players.find((p) => p.id === aliceId)!;
+  const bobAfter = res.state?.players.find((p) => p.id === bobId)!;
+  const carolAfter = res.state?.players.find((p) => p.id === carolId)!;
+
+  assert.equal(bobAfter.stack, 1000);
+  assert.equal(bobAfter.streetBet, 0);
+  assert.equal(carolAfter.stack, 990);
+  assert.equal(carolAfter.streetBet, 10);
+  assert.equal(aliceAfter.stack, 980);
+  assert.equal(aliceAfter.streetBet, 20);
+});
+
+test('resetBlindsForHand returns blinds, activates rebought players, and rejects after action', () => {
+  const created = createRoom('Alice', 100, 'sock-r1');
+  const code = created.roomCode!;
+  const aliceToken = created.playerToken!;
+  const aliceId = created.playerId!;
+
+  const bob = joinRoom(code, 'Bob', 'sock-r2');
+  const bobToken = bob.playerToken!;
+  const bobId = bob.playerId!;
+
+  const carol = joinRoom(code, 'Carol', 'sock-r3');
+  const carolToken = carol.playerToken!;
+  const carolId = carol.playerId!;
+
+  // Hand 1: Carol busts to 0 against Alice
+  performPlayerAction({ roomCode: code, playerToken: carolToken, type: 'all-in' });
+  performPlayerAction({ roomCode: code, playerToken: aliceToken, type: 'call' });
+  performPlayerAction({ roomCode: code, playerToken: bobToken, type: 'fold' });
+  startPayout(code, aliceToken);
+  awardPotToWinner(code, aliceToken, aliceId);
+
+  // Hand 2 auto-blinds post while Carol has 0 chips (auto-folded)
+  const afterAuto = executeDelayedAutoBlinds(code, 2);
+  assert.ok(afterAuto);
+  assert.equal(afterAuto.blindsPosted, true);
+  assert.equal(afterAuto.players.find((p) => p.id === carolId)?.status, 'folded');
+
+  // Rebuy only succeeds when player stack < 10; Carol stays folded until blinds are returned
+  assert.equal(rebuyPlayer(code, aliceToken, bobId, 100).res.ok, false);
+  const rebuyCarol = rebuyPlayer(code, aliceToken, carolId, 100);
+  assert.equal(rebuyCarol.res.ok, true);
+  assert.equal(rebuyCarol.state?.players.find((p) => p.id === carolId)?.stack, 100);
+  assert.equal(rebuyCarol.state?.players.find((p) => p.id === carolId)?.status, 'folded');
+
+  // Host returns blinds so Carol gets dealt into Hand 2
+  let res = resetBlindsForHand(code, aliceToken);
+  assert.equal(res.res.ok, true);
+  assert.equal(res.state?.blindsPosted, false);
+  assert.equal(res.state?.autoBlindsPending, false);
+  assert.equal(res.state?.totalPot, 0);
+  assert.equal(res.state?.players.find((p) => p.id === carolId)?.status, 'active');
+
+  // Re-post blinds: now Carol is included and active
+  res = postBlindsForHand(code, aliceToken);
+  assert.equal(res.res.ok, true);
+  assert.equal(res.state?.players.find((p) => p.id === carolId)?.status, 'active');
+
+  // Voluntary action locks out blind return
+  performPlayerAction({ roomCode: code, playerToken: carolToken, type: 'call' });
+  const lockedReset = resetBlindsForHand(code, aliceToken);
+  assert.equal(lockedReset.res.ok, false);
+});
+
+test('rebuyPlayer strictly requires stack < 10 chips', () => {
+  const created = createRoom('Alice', 10, 'sock-lim1');
+  const code = created.roomCode!;
+  const aliceToken = created.playerToken!;
+  const aliceId = created.playerId!;
+
+  const bob = joinRoom(code, 'Bob', 'sock-lim2');
+  const bobId = bob.playerId!;
+
+  // At exactly 10 chips, rebuy must be blocked
+  const blockedAt10 = rebuyPlayer(code, aliceToken, bobId, 50);
+  assert.equal(blockedAt10.res.ok, false);
+
+  // Alice bets 1 and Bob calls 1; Bob wins -> Alice has 9 (< 10), Bob has 11 (>= 10)
+  performPlayerAction({ roomCode: code, playerToken: aliceToken, type: 'bet', targetStreetBet: 1 });
+  performPlayerAction({ roomCode: code, playerToken: bob.playerToken!, type: 'call' });
+  startPayout(code, aliceToken);
+  awardPotToWinner(code, aliceToken, bobId);
+
+  // Now Alice has 9 chips (< 10), Bob has 11 chips (>= 10)
+  const bobBlocked = rebuyPlayer(code, aliceToken, bobId, 50);
+  assert.equal(bobBlocked.res.ok, false);
+  const aliceOk = rebuyPlayer(code, aliceToken, aliceId, 100);
+  assert.equal(aliceOk.res.ok, true);
+  assert.equal(aliceOk.state?.players.find((p) => p.id === aliceId)?.stack, 109);
+
+  // Once rebought to 109, further rebuy is blocked
+  const blockedAt109 = rebuyPlayer(code, aliceToken, aliceId, 50);
+  assert.equal(blockedAt109.res.ok, false);
 });
