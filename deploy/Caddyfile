@@ -1,0 +1,6 @@
+# Append this block to your existing /etc/caddy/Caddyfile
+# (Change the subdomain and port 3140 if you chose a different PORT in felt-poker.service)
+
+poker.yourdomain.com {
+    reverse_proxy 127.0.0.1:3140
+}

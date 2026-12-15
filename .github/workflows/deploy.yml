@@ -1,0 +1,77 @@
+name: Verify & Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Test, Typecheck & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Run TypeScript check
+        run: npm run typecheck
+
+      - name: Verify production build
+        run: npm run build
+
+  deploy:
+    name: Deploy to VPS
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SSH and deploy
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR || '/var/www/felt-poker' }}
+          APP_PORT: ${{ secrets.APP_PORT || '3140' }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "bash -s" <<EOF
+            set -euo pipefail
+            cd "$VPS_APP_DIR"
+            git fetch origin main
+            git reset --hard origin/main
+            npm ci
+            npm run build
+            sudo systemctl restart felt-poker
+
+            # Wait up to 15s for health check
+            for i in \$(seq 1 15); do
+              if curl -fsS "http://127.0.0.1:$APP_PORT/healthz" > /dev/null; then
+                echo "Deploy healthy on port $APP_PORT"
+                exit 0
+              fi
+              sleep 1
+            done
+
+            echo "Health check failed on port $APP_PORT"
+            sudo journalctl -u felt-poker -n 30 --no-pager || true
+            exit 1
+          EOF

@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+:root {
+  --bg-lounge: #12080a;
+  --velvet-pine: #0f3325;
+  --velvet-deep: #071912;
+  --walnut-dark: #2c1409;
+  --walnut-mid: #562912;
+  --brass-gold: #e0ad52;
+  --neon-amber: #ff9f1c;
+  --neon-rose: #ff3d6e;
+  --vegas-teal: #2ec4b6;
+  --ivory-cream: #fdf4e3;
+}
+
+html,
+body {
+  background-color: #12080a;
+  color: #fdf4e3;
+  overflow-x: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+}
+
+.font-mono-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.font-casino-display {
+  font-family: "Avenir Next", "SF Pro Rounded", "Trebuchet MS", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Festive Evergreen Pine Velvet Felt with tactile nap grain */
+.felt-surface {
+  background-color: #0e3022;
+  background-image:
+    radial-gradient(ellipse at 50% 45%, rgba(26, 84, 60, 0.78) 0%, rgba(12, 42, 30, 0.95) 68%, rgba(6, 22, 16, 1) 100%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.065'/%3E%3C/svg%3E");
+}
+
+/* Warm 70s walnut wood-grain rail with subtle brass rim */
+.walnut-rail {
+  background-color: #4a2310;
+  background-image:
+    repeating-linear-gradient(
+      92deg,
+      rgba(255, 210, 160, 0.04) 0px,
+      rgba(255, 210, 160, 0.04) 2px,
+      rgba(25, 10, 4, 0.18) 2px,
+      rgba(25, 10, 4, 0.18) 7px
+    ),
+    linear-gradient(155deg, #6e371a 0%, #3d1c0c 48%, #592b13 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 214, 148, 0.3),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.75),
+    0 24px 70px rgba(0, 0, 0, 0.9);
+}
+
+/* Vintage Vegas marquee glow */
+.marquee-box {
+  background: linear-gradient(180deg, #210b11 0%, #140609 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 159, 28, 0.48),
+    0 0 24px rgba(201, 42, 66, 0.25),
+    inset 0 1px 0 rgba(255, 220, 160, 0.2);
+}
+
+@keyframes goldShimmer {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 159, 28, 0.75);
+  }
+  50% {
+    box-shadow: 0 0 30px 7px rgba(255, 159, 28, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 159, 28, 0);
+  }
+}
+
+.winner-shimmer {
+  animation: goldShimmer 1.1s ease-out;
+}
+
+@keyframes snowDrift {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.45;
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(18px, 105vh, 0);
+    opacity: 0;
+  }
+}
+
+.snowflake-particle {
+  animation-name: snowDrift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes bulbTwinkle {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.holiday-bulb {
+  animation: bulbTwinkle 2.2s ease-in-out infinite;
+}

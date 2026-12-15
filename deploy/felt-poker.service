@@ -1,0 +1,18 @@
+[Unit]
+Description=Stardust Poker (Next.js + Socket.io)
+After=network.target
+
+[Service]
+Type=simple
+User=YOUR_VPS_USER
+WorkingDirectory=/var/www/felt-poker
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+# Change PORT if 3140 is already in use on your server
+Environment=PORT=3140
+ExecStart=/usr/bin/npx tsx server/index.ts
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
