@@ -58,7 +58,7 @@ jobs:
             cd "$VPS_APP_DIR"
             git fetch origin main
             git reset --hard origin/main
-            npm ci
+            npm install --include=optional --no-audit --no-fund
             npm run build
             sudo systemctl restart felt-poker
 

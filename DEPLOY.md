@@ -25,7 +25,7 @@ sudo mkdir -p /var/www/felt-poker
 sudo chown -R $USER:$USER /var/www/felt-poker
 git clone https://github.com/<YOUR_USER>/<YOUR_REPO>.git /var/www/felt-poker
 cd /var/www/felt-poker
-npm ci
+npm install --include=optional
 npm run build
 ```
 
